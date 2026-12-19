@@ -6,7 +6,7 @@ This guide is separate from Windows installation and focuses on daily operations
 
 Use this order when setting up a new machine:
 
-1. Install the main software package (`Inventory_Installer.exe` / `backend_Installer.exe` as provided by your team).
+1. Install the main software package (`Inventory_Installer.exe` / `Famalth_Lynx_Local_Server_Installer.exe` as provided by your team).
 2. Start the application and complete outlet setup.
 3. Verify backend is reachable (`http://127.0.0.1:3000/health`).
 4. Confirm cloud settings are active (`sysConfig.enc` in install folder).

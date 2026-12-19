@@ -19,12 +19,12 @@ This guide is designed for retail store owners, administrators, and IT technicia
 
 If you are setting up the POS system for the very first time on your primary server machine, you must install the backend environment and database first.
 
-### Step 1: Download the Backend Bootstrapper
+### Step 1: Download the Famalth Lynx Local Server Installer
 Download the full bootstrap installer:
- **[Download Backend Installer (v1.0.0.0)](https://github.com/famalthtechnologies/famalth-lynx-pos/releases/download/1.0.0.0/backend_Installer.exe)**
+ **[Download Famalth Lynx Local Server Installer (v1.0.0.0)](https://github.com/Famalth-Technologies/famalth-lynx-pos/releases/download/1.0.0.0/Famalth_Lynx_Local_Server_Installer.exe)**
 
-### Step 2: Install the Backend and Database
-1. Locate the downloaded `backend_Installer.exe`.
+### Step 2: Install Famalth Lynx Local Server and the Database
+1. Locate the downloaded `Famalth_Lynx_Local_Server_Installer.exe`.
 2. Right-click the file and select **Run as Administrator**.
 3. Follow the installation wizard. During this process, the installer will automatically:
    * Install the **Visual C++ Runtime** (required for backend stability).
@@ -35,7 +35,7 @@ Download the full bootstrap installer:
    * Run the POS Frontend User Interface installer silently in the background.
 
 ### Step 3: Complete Frontend Setup
-Once the backend installer finishes, it triggers the frontend setup which puts the desktop shortcuts in place and registers the backend server service.
+Once the Famalth Lynx Local Server installer finishes, it triggers the frontend setup which puts the desktop shortcuts in place and registers the backend server service.
 1. When prompted by the frontend installer, select **Main Server (Database & User Interface)**.
 2. Complete the setup. The app will launch immediately, and the backend server will run silently in the background via a hidden Windows Script Host wrapper (`run_hidden.vbs`).
 
@@ -47,7 +47,7 @@ When a new version is released, or if you want to connect a secondary cashier te
 
 ### Step 1: Download the Update Installer
 Download the latest application update:
- **[Download Famalth Lynx Client Installer (v1.0.0.0)](https://github.com/famalthtechnologies/famalth-lynx-pos/releases/download/1.0.0.0/Famalth_Lynx_Installer.exe)**
+ **[Download Famalth Lynx Client Installer (v1.0.0.0)](https://github.com/Famalth-Technologies/famalth-lynx-pos/releases/download/1.0.0.0/Famalth_Lynx_Installer.exe)**
 
 ### Step 2: Perform the Update (or Client Setup)
 1. Run `Retailpos_Installer.exe` (Famalth Lynx Client Setup) as **Administrator**.

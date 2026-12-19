@@ -5,7 +5,7 @@ This guide explains how to build:
 - `server.exe` and `encrypt.exe` (backend binaries)
 - `build_config.exe` (config packer utility)
 - `Inventory_Installer.exe` (UI installer)
-- `backend_Installer.exe` (full bootstrap installer)
+- `Famalth_Lynx_Local_Server_Installer.exe` (full bootstrap installer)
 
 ## 1. Prerequisites
 
@@ -16,7 +16,7 @@ Install these on your Windows build machine:
 - npm
 - Inno Setup 6
 - Visual C++ Redistributable package file (`vc_redist.x64.exe`)
-- PostgreSQL offline installer file (`postgresql-18.3-2-windows-x64.exe`) for full backend installer
+- PostgreSQL offline installer file (`postgresql-18.3-2-windows-x64.exe`) for the full Famalth Lynx Local Server installer
 
 Official links:
 
@@ -170,7 +170,7 @@ Compile:
 
 Expected output:
 
-- `backend_Installer.exe` (as defined by `OutputBaseFilename`)
+- `Famalth_Lynx_Local_Server_Installer.exe` (as defined by `OutputBaseFilename`)
 
 ## 8. What Each Installer Does
 

@@ -6,7 +6,7 @@ AppPublisher=Famalth Technologies
 DefaultDirName={sd}\FamalthLynxLocalServer
 UsePreviousAppDir=yes
 DefaultGroupName=Famalth Lynx
-OutputBaseFilename=backend_Installer
+OutputBaseFilename=Famalth_Lynx_Local_Server_Installer
 OutputDir=Output
 Compression=lzma
 SolidCompression=yes
@@ -133,7 +133,7 @@ Filename: "powershell.exe"; \
 
 ; ------------------------------------------------------------
 ; Delete ONLY PostgreSQL binaries installed by this Famalth Lynx
-; backend installer.
+; Famalth Lynx Local Server installer.
 ; ------------------------------------------------------------
 
 Filename: "powershell.exe"; \

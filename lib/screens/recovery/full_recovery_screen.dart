@@ -161,15 +161,12 @@ class _InstallerDownloadDialogState extends State<InstallerDownloadDialog> {
     });
 
     try {
-      Uri url = Uri.parse(
-          'https://github.com/famalthtechnologies/famalth-lynx-pos/releases/download/1.0.0.0/Famalth_Lynx_Installer.exe');
-      if (message == "Partial Recovery") {
-        url = Uri.parse(
-            'https://github.com/famalthtechnologies/famalth-lynx-pos/releases/download/1.0.0.0/Famalth_Lynx_Installer.exe');
-      } else {
-        url = Uri.parse(
-            'https://github.com/famalthtechnologies/famalth-lynx-pos/releases/download/1.0.0.0/backend_Installer.exe');
-      }
+      final installerName = message == "Partial Recovery"
+          ? 'Famalth_Lynx_Installer.exe'
+          : 'Famalth_Lynx_Local_Server_Installer.exe';
+      final url = Uri.parse(
+        'https://github.com/Famalth-Technologies/famalth-lynx-pos/releases/download/1.0.0.0/$installerName',
+      );
 
       final httpClient = HttpClient();
       final request = await httpClient.getUrl(url);
@@ -193,7 +190,8 @@ class _InstallerDownloadDialogState extends State<InstallerDownloadDialog> {
       );
 
       final tempDir = Directory.systemTemp;
-      final file = File('${tempDir.path}\\Famalth_Lynx_Installer_Downloaded.exe');
+      final file =
+          File('${tempDir.path}${Platform.pathSeparator}$installerName');
       await file.writeAsBytes(bytes);
 
       setState(() {
