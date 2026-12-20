@@ -37,6 +37,7 @@ This matrix provides a 100% verified audit of all UI screens, Backend route modu
 | **Fast PIN Login Screen** (`login_screen.dart`, `waiter_auth_screen.dart`) | `/api/auth/pin-login`, `/api/auth/quick-users` | [Fast PIN User Guide](./User-Guide-Fast-Login-And-PIN-Access.md) | [Fast Login Dev Guide](./Developer-Guide-Fast-Login-And-Preloading.md) | 100% Covered |
 | **User Quick-Login Dropdown & PIN Config** (`user_management_screen.dart`) | `/api/users/profile`, `/api/users` | [Staff PIN Config](./User-Guide-Staff-PIN-And-Quick-Login.md) | [Staff PIN Dev Guide](./Developer-Guide-Staff-PIN-And-Quick-Login.md) | 100% Covered |
 | **Post-Login Preloading & Cache Warmup** (`main.dart`, `sales_controller.dart`) | `/api/dashboard/summary`, `/api/settings` | [Fast Login User Guide](./User-Guide-Fast-Login-And-PIN-Access.md#3-optimizing-post-login-loading-times) | [Fast Login Dev Guide](./Developer-Guide-Fast-Login-And-Preloading.md#post-login-performance-optimization--pre-warming) | 100% Covered |
+| **Linked Outlet Email OTP Switch** (`outlet_switch_otp_dialog.dart`) | `/api/auth/switch-outlet/request-otp`, `/api/auth/switch-outlet` | [Multi-Outlet Guide](./User-Guide-Multi-Outlet-And-Warehouse-Hierarchy.md) | [Endpoint Reference](./Endpoint-Reference.md#3-authentication-apis-apiauth) | 100% Covered |
 
 ---
 
@@ -136,6 +137,7 @@ This matrix provides a 100% verified audit of all UI screens, Backend route modu
 | **Outlet Setup & Checklist** (`outlet_setup_screen.dart`, `outlet_setup_checklist_screen.dart`) | `/api/public/outlet` | [Multi-Outlet Guide](./User-Guide-Multi-Outlet-And-Warehouse-Hierarchy.md) | [Multi-Outlet Dev Guide](./Developer-Guide-Multi-Outlet-Hierarchy.md) | 100% Covered |
 | **Outlet Hierarchy Linking** (`outlet_hierarchy_linking_screen.dart`) | `/api/inventory/transfers` | [Multi-Outlet Guide](./User-Guide-Multi-Outlet-And-Warehouse-Hierarchy.md#3-outlet-hierarchy--central-warehouse-linking) | [Multi-Outlet Dev Guide](./Developer-Guide-Multi-Outlet-Hierarchy.md) | 100% Covered |
 | **Stock Storage Locations** (`stock_location_screen.dart`) | `/api/inventory/stock-locations` | [Multi-Outlet Guide](./User-Guide-Multi-Outlet-And-Warehouse-Hierarchy.md#4-stock-locations-warehouses-shelves-racks--bins) | [Multi-Outlet Dev Guide](./Developer-Guide-Multi-Outlet-Hierarchy.md) | 100% Covered |
+| **Outlet Local Tax Rules & International Billing** (`local_tax_screen.dart`) | `/api/settings/tax-groups/local-rules` | [Currency & Taxes Guide](./User-Guide-Currency-And-Taxes.md) | [Endpoint Reference](./Endpoint-Reference.md#26-multi-tax-groups--local-tax-rules-apisettingstax-groups-apiinventorytax-groups) | 100% Covered |
 
 ---
 

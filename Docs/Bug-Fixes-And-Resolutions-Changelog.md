@@ -30,6 +30,14 @@ This document maintains a chronological, **month-wise record of all bug fixes, s
 - **Linking Mode Ink Splash Exception** (`e57aa09`): Wrapped linking mode `RadioListTile` widgets in a `Material` ancestor to fix Flutter `ListTile` ink splash exceptions.
 - **Console Outlet Table Horizontal Scrolling** (`20b1495`): Fixed horizontal scrolling overflow in the Master Control Plane outlet directory table.
 - **Registration & Initial License Duration** (`1530c02`, `a077e92`, `2e6d4a9`, `642ff23`): Made registration country optional, set proper initial license durations on new outlet registrations, refined login/registration layout, removed redundant user partner request icon, and displayed Customers in Overall Outlets.
+- **Onboarding `property_info` Column Mismatch** (`fb461bd`): Fixed `getOnboardingStatus` querying a non-existent `business_type` column on `property_info` (switched to `business_module`/`outlet_module`), resolving false `NEEDS SETUP` status when all required store fields were filled.
+- **Outlet Setup & Cloud Startup Migration Gate** (`b730e91`, `e7e2926`): Repaired outlet default timestamps, gated cloud startup on migrations completing, and enforced email OTP verification for linked outlet access.
+
+### Migration, Backup Restore, Billing & Subscription Fixes
+- **Legacy Sales, Restaurant & Customer Backup Restoration** (`3203efb`, `bbb26ae`, `13b0abf`): Fixed legacy sales, restaurant, and customer backup restoration paths, local server retry handling, and batch pricing recovery.
+- **Outlet Migration Ordering & UUID Preservation** (`cca6edf`, `0d6b24d`, `1ce28d7`, `7fffc34`, `45dfe63`): Fixed kitchen order and customer migration exports, deferred unlinked stock transfers during migration, used destination defaults for legacy rows, restored lucky draw campaigns before dependent records, and preserved UUID references.
+- **Subscription Delivery Lookup, Quantities & Prepaid Coverage** (`a4e2469`, `e19a347`, `ac85665`, `6b456d3`): Fixed subscription delivery item lookup and retries, validated quantities for automatic deliveries, drafted eligible deliveries, and applied prepaid subscription coverage on finalization.
+- **Accounting Expense Queries & Server Port Persistence** (`ef7d590`, `2e188f7`, `b6b1adc`): Fixed expense queries in accounting reports, preserved the installed server port across upgrades, and reduced routine backend console logging.
 
 ---
 

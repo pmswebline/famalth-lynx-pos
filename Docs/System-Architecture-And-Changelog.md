@@ -574,6 +574,29 @@ graph TD
 * **Strict Multi-Outlet Data Isolation (`08e9c1d`, `0e32d64`, `f0268aa`, `56fe817`)**:
   * Enforced `outlet_id` isolation on MCP `payment_methods` validation, cloud restore guards, backup/restore deduplication, and TS->JS compiled build parity.
 
+---
+
+### 48. Outlet Local Tax Rules & International Billing Engine (Dec 2026)
+* **Local Tax Rules Engine (`localTax.controller.ts`, `localTax.service.ts`, `local_tax_screen.dart`)**:
+  * Added outlet-scoped local tax rule configuration (`GET/PUT /api/settings/tax-groups/local-rules`), live tax quoting (`/local-rules/quote`), and local tax summary reporting (`/local-rules/report`).
+  * Enhanced `invoicePdf.service.ts`, `taxEngine.service.ts`, `outletCountry.ts`, `pos_billing_engine.dart`, and `pos_invoice_printer.dart` for country-aware international tax rendering, multi-currency billing, and automated test coverage (`countryInvoicePdf.test.js`, `localTax.test.js`, `pos_sales_tax_test.dart`).
+
+---
+
+### 49. Linked Outlet Email OTP Access & Prepaid Subscription Coverage (Dec 2026)
+* **Email OTP Guard for Linked Outlet Switching (`outletSwitchOtp.service.ts`, `outlet_switch_otp_dialog.dart`)**:
+  * Added `POST /api/auth/switch-outlet/request-otp` and `POST /api/auth/switch-outlet` requiring email OTP verification before switching into a linked branch outlet.
+* **Prepaid Subscription Delivery Coverage (`6b456d3`, `ac85665`, `e19a347`)**:
+  * Automated subscription deliveries now draft eligible delivery orders, validate quantities, and apply prepaid subscription balance coverage when finalizing delivery drafts.
+
+---
+
+### 50. Shared-Barcode Batch Pricing, Receiving Rates & Local Server Installer (Dec 2026)
+* **Shared-Barcode Batch Selection & Receiving Selling Rates (`5a9dca5`, `896eaf9`, `13b0abf`)**:
+  * POS billing now prompts/selects from available batch prices when multiple batches share a barcode, and Goods Receiving (GRN) preserves and displays batch selling rates.
+* **Famalth Lynx Local Server Installer & Installed Port Persistence (`c799aeb`, `2e188f7`)**:
+  * Standardized branding to **Famalth Lynx Local Server** across Inno Setup (`installer/backend.iss`), recovery screens, and documentation, while preserving the installed server port across upgrades.
+
 
 
 

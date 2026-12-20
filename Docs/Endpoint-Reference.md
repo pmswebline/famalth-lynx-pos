@@ -95,6 +95,9 @@ Idempotency-Key: <UUID> (Optional for safe retries)
 
 - `POST /api/auth/login` - Authenticate store user (email/password) and issue JWT token.
 - `POST /api/auth/pin-login` - High-speed PIN login for waiters/cashiers with outlet & username resolution.
+- `POST /api/auth/qr-login` - Authenticate staff using scanned QR login token.
+- `POST /api/auth/switch-outlet/request-otp` - Request email OTP verification before switching into a linked branch outlet.
+- `POST /api/auth/switch-outlet` - Switch active session context to a verified linked outlet.
 - `GET /api/auth/quick-users` - List quick-login staff enabled for dropdown PIN selection.
 - `POST /api/auth/refresh` - Refresh expired JWT token.
 - `POST /api/auth/change-password` - Change current user password.
@@ -348,12 +351,16 @@ Idempotency-Key: <UUID> (Optional for safe retries)
 
 ---
 
-## 26. Multi-Tax Groups (`/api/settings/tax-groups`, `/api/inventory/tax-groups`)
+## 26. Multi-Tax Groups & Local Tax Rules (`/api/settings/tax-groups`, `/api/inventory/tax-groups`)
 
 - `GET /api/settings/tax-groups` - List tax groups (GST, VAT, Sales Tax, CESS).
 - `POST /api/settings/tax-groups` - Create new flat or compound tax group.
 - `PUT /api/settings/tax-groups/:id` - Update tax group components.
 - `DELETE /api/settings/tax-groups/:id` - Deactivate tax group.
+- `GET /api/settings/tax-groups/local-rules` - Retrieve outlet-specific local tax rules and international billing configuration.
+- `PUT /api/settings/tax-groups/local-rules` - Save outlet local tax rules (`localTax.controller.ts`).
+- `GET /api/settings/tax-groups/local-rules/report` - Generate local tax rule collection summary report.
+- `POST /api/settings/tax-groups/local-rules/quote` - Quote tax breakdown for a sample cart under active outlet local rules.
 
 ---
 
