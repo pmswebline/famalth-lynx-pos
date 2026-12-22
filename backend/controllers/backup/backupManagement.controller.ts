@@ -782,11 +782,12 @@ export class BackupManagementController {
         overwriteExisting: overwriteExisting === true,
       });
 
+      const summary = overwriteExisting === true
+        ? `Point-in-Time Rollback completed successfully: Restored ${result.totalRecordsRestored} records into outlet ${result.restoredOutletCode}.`
+        : `Safe Merge completed successfully: Restored ${result.totalRecordsRestored} records into outlet ${result.restoredOutletCode}. Newer transactions were preserved.`;
       return res.json({
         success: true,
-        message: overwriteExisting === true
-          ? `Point-in-Time Rollback completed successfully: Restored ${result.totalRecordsRestored} records into outlet ${result.restoredOutletCode}.`
-          : `Safe Merge completed successfully: Restored ${result.totalRecordsRestored} records into outlet ${result.restoredOutletCode}. Newer transactions were preserved.`,
+        message: [summary, ...result.warnings].join(' '),
         data: result,
       });
     } catch (err: any) {

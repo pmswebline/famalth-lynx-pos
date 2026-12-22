@@ -275,22 +275,23 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
   Future<void> _completeExistingClientFlow(
     Map<String, dynamic> verification,
   ) async {
+    var warnings = const <String>[];
     if (_isLocalSetupServer || (_supportsSetupRestore && _restoreDatabaseOnLink)) {
       final token = verification['recovery_token']?.toString().trim() ?? '';
       if (token.isEmpty) {
         throw Exception('Verify this outlet again before starting recovery.');
       }
-      await recoveryCtrl.executeRecovery(
+      warnings = await recoveryCtrl.executeRecovery(
         token,
         skipRestore: !_restoreDatabaseOnLink,
       );
     }
 
-    await _submitExistingClient();
+    await _submitExistingClient(warnings: warnings);
   }
 
-  Future<void> _submitExistingClient([String? customCode]) async {
-    final code = (customCode ?? _outletCode.text).trim();
+  Future<void> _submitExistingClient({required List<String> warnings}) async {
+    final code = _outletCode.text.trim();
     if (code.isEmpty) {
       _showError("Please enter or select an Outlet / Business ID.");
       return;
@@ -305,7 +306,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
       await LocalPreferences.setLastOutletCode(code);
 
       if (!mounted) return;
-      _showLinkCompleteDialog();
+      _showLinkCompleteDialog(warnings);
     } catch (e) {
       _showError("Device link failed: ${e.toString()}");
     }
@@ -605,6 +606,10 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
       if (!mounted) return;
 
       final restoredCode = (res['outlet_code'] ?? '').toString().trim();
+      final details = res['details'];
+      final warnings = details is Map
+          ? (details['warnings'] as List? ?? const []).whereType<String>()
+          : const <String>[];
       if (restoredCode.isNotEmpty) {
         await LocalPreferences.setLastOutletCode(restoredCode);
         final currentOutlets = List<String>.from(AppConfig.outlets);
@@ -637,6 +642,11 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                     'Outlet backup (.fambak) restored successfully!',
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
+                  for (final warning in warnings)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(warning),
+                    ),
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -2941,7 +2951,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
 
   // ================= MODALS & DIALOGS =================
 
-  void _showLinkCompleteDialog() {
+  void _showLinkCompleteDialog(List<String> warnings) {
     final scheme = Theme.of(context).colorScheme;
     final didRestore = _supportsSetupRestore && _restoreDatabaseOnLink;
     showDialog(
@@ -2957,9 +2967,12 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
           ],
         ),
         content: Text(
-          didRestore
-              ? "The database backup was restored with migrations applied and this outlet is ready."
-              : "Your workstation has been linked directly to this outlet without modifying existing database records.",
+          [
+            didRestore
+                ? "The database backup was restored with migrations applied and this outlet is ready."
+                : "Your workstation has been linked directly to this outlet without modifying existing database records.",
+            ...warnings,
+          ].join('\n\n'),
           style: const TextStyle(color: Color(0xFF475569)),
         ),
         actions: [

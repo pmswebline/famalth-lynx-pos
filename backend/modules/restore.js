@@ -250,7 +250,7 @@ async function downloadVerifiedOutletBackup(folderId, outletCode) {
 async function restoreLatestOutletBackup(folderId, outletCode) {
     const buffer = await downloadVerifiedOutletBackup(folderId, outletCode);
     const { TenantBackupService } = require('../services/tenantBackup.service');
-    await TenantBackupService.restoreFambakBackup(propertyDb.sequelize || propertyDb, buffer, {
+    return TenantBackupService.restoreFambakBackup(propertyDb.sequelize || propertyDb, buffer, {
         scope: 'OUTLET',
         selectedOutletCode: outletCode,
         targetOutletCode: outletCode,

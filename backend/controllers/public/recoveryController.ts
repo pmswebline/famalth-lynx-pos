@@ -159,6 +159,7 @@ async function executeFullSystemRecovery(req: any, res: any) {
     recoveryTickets.delete(token);
     const { folderId, clientData } = ticket;
     const skipRestore = req.body.skipRestore === true;
+    let warnings: string[] = [];
 
     try {
         console.log(`[RECOVERY] Executing system setup for: ${clientData.outlet_code} (skipRestore: ${!!skipRestore})`);
@@ -183,17 +184,19 @@ async function executeFullSystemRecovery(req: any, res: any) {
                     normalizeValue(manifest.outlets[0].code) !== normalizeValue(code)) {
                     throw new Error('The cloud snapshot does not belong to the verified outlet.');
                 }
-                await TenantBackupService.restoreFambakBackup(req.propertyDb, bytes, {
+                const result = await TenantBackupService.restoreFambakBackup(req.propertyDb, bytes, {
                     scope: 'OUTLET', selectedOutletCode: code, targetOutletCode: code, overwriteExisting: false,
                     requireActiveUser: true,
                 });
+                warnings = result.warnings;
             }
-            return res.json({ success: true, message: skipRestore ? 'Outlet verified.' : 'Cloud outlet backup restored.' });
+            return res.json({ success: true, message: skipRestore ? 'Outlet verified.' : 'Cloud outlet backup restored.', warnings });
         }
 
         if (!skipRestore) {
             if (!folderId) throw new Error('No Google Drive backup folder was found for this outlet.');
-            await restoreLatestOutletBackup(folderId, clientData.outlet_code);
+            const result = await restoreLatestOutletBackup(folderId, clientData.outlet_code);
+            warnings = result.warnings;
         }
 
         // 1. Read existing configuration safely
@@ -243,7 +246,8 @@ async function executeFullSystemRecovery(req: any, res: any) {
 
         res.json({
             success: true,
-            message: "System recovered successfully!"
+            message: "System recovered successfully!",
+            warnings
         });
 
     } catch (error) {

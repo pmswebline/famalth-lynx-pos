@@ -62,12 +62,11 @@ const expenseCategoryColumns: Record<string, string> = {
 
 function remapExpenseCategory(row: any, table: string, categoryIds: Map<string, string>, columns?: Map<string, string>) {
   const column = expenseCategoryColumns[table];
-  if (!column || row[column] == null || (columns && !columns.has(column))) return;
+  if (!column || row[column] == null || (columns && !columns.has(column))) return false;
   const categoryId = categoryIds.get(`${row.outlet_id}:${row[column]}`);
-  if (!categoryId) {
-    throw new Error(`Restore stopped in ${table}: the referenced expense category is missing from the backup for this outlet.`);
-  }
-  row[column] = categoryId;
+  // The category is optional. Never keep an unverified UUID, even if it exists at the destination.
+  row[column] = categoryId ?? null;
+  return categoryId == null;
 }
 
 function deferSaleRevisionLinks(row: any, columns?: Map<string, string>): SaleRevisionLinks {
@@ -1595,6 +1594,7 @@ export class TenantBackupService {
     tablesRestored: string[];
     restoredOutletCode: string;
     targetOutletId: number | null;
+    warnings: string[];
   }> {
     const manifest = await this.inspectBackupManifest(fileBuffer);
 
@@ -1623,6 +1623,13 @@ export class TenantBackupService {
     const tables = payload.tables || {};
     let totalRecordsRestored = 0;
     const tablesRestored: string[] = [];
+    let expensesWithoutCategory = 0;
+    const restoreWarnings = (): string[] => {
+      if (!expensesWithoutCategory) return [];
+      const message = `Restored ${expensesWithoutCategory} expense record(s) without a category because the backup lacked their outlet’s category. Review these records in Expenses.`;
+      console.warn(`[BACKUP RESTORE] ${message}`);
+      return [message];
+    };
 
     const { columnTypes: colMap, requiredDefaults } = await readRestoreColumns(activeDb);
 
@@ -1942,7 +1949,7 @@ export class TenantBackupService {
               await restoreExpenseCategory(rowCopy, validColMap, t);
               continue;
             }
-            remapExpenseCategory(rowCopy, tbl, expenseCategoryIds, validColMap);
+            const categoryMissing = remapExpenseCategory(rowCopy, tbl, expenseCategoryIds, validColMap);
             if (tbl === 'restaurant_tables') {
               for (const [column, ids] of Object.entries(restaurantMasters)) {
                 if (rowCopy[column] != null) rowCopy[column] = ids.get(Number(rowCopy[column])) ?? null;
@@ -2024,6 +2031,7 @@ export class TenantBackupService {
                 throw new Error('Could not match the archived restaurant setup to this outlet.');
               }
               totalRecordsRestored += (affected > 0 ? affected : 0);
+              if (affected > 0 && categoryMissing) expensesWithoutCategory += affected;
             } catch (error: any) {
               throw new Error(`Restore stopped in ${tbl}: ${error.message}`, { cause: error });
             }
@@ -2081,6 +2089,7 @@ export class TenantBackupService {
         tablesRestored,
         restoredOutletCode: destOutletCode,
         targetOutletId: destOutletId,
+        warnings: restoreWarnings(),
       };
     } else {
       // Full Enterprise Restore
@@ -2112,7 +2121,7 @@ export class TenantBackupService {
               await restoreExpenseCategory(rowCopy, validColMap, t);
               continue;
             }
-            remapExpenseCategory(rowCopy, tbl, expenseCategoryIds, validColMap);
+            const categoryMissing = remapExpenseCategory(rowCopy, tbl, expenseCategoryIds, validColMap);
             const shouldUpsert = options.overwriteExisting === true || masterEntityTables.has(tbl);
             if (MASTER_NATURAL_KEYS[tbl]) {
               const existingMasterId = await findExistingMasterByNaturalKey(activeDb, tbl, rowCopy, validColMap, t);
@@ -2161,6 +2170,7 @@ export class TenantBackupService {
                 pendingSaleLinks.push({ id: Number(qRes[0].id), outletId: Number(rowCopy.outlet_id), links: saleLinks });
               }
               totalRecordsRestored += (affected > 0 ? affected : 0);
+              if (affected > 0 && categoryMissing) expensesWithoutCategory += affected;
             } catch (error: any) {
               if (expenseCategoryColumns[tbl]) {
                 throw new Error(`Restore stopped in ${tbl}: ${error.message}`, { cause: error });
@@ -2199,6 +2209,7 @@ export class TenantBackupService {
         tablesRestored,
         restoredOutletCode: 'ALL',
         targetOutletId: null,
+        warnings: restoreWarnings(),
       };
     }
   }

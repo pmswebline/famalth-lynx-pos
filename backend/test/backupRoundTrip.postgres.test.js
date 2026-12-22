@@ -324,7 +324,7 @@ test('outlet archives round-trip through storage, verified Drive bytes and signe
     const restoreExpenses = () => TenantBackup.default.restoreFambakBackup(db, expenseArchive, {
         scope: 'OUTLET', targetOutletId: 1, overwriteExisting: true,
     });
-    await restoreExpenses();
+    assert.deepEqual((await restoreExpenses()).warnings, []);
     await restoreExpenses();
     const [expenseRows] = await db.query(`
         SELECT e.amount, c.category_name, c.outlet_id, c.id AS category_id
@@ -346,4 +346,27 @@ test('outlet archives round-trip through storage, verified Drive bytes and signe
     const [enterpriseRows] = await db.query('SELECT id, category_id, amount FROM expenses ORDER BY id');
     assert.deepEqual(enterpriseRows.map(row => [row.category_id, row.amount]),
         expenseRows.map(row => [row.category_id, row.amount]));
+
+    const otherOutletCategoryId = '00000000-0000-4000-8000-000000000002';
+    await pg.query('UPDATE expenses SET category_id = $1 WHERE id = 1', [otherOutletCategoryId]);
+    await pg.query('UPDATE recurring_expenses SET expense_category_id = $1 WHERE id = 1', [otherOutletCategoryId]);
+    const incompleteBackup = await TenantBackup.default.createFambakBackup(db, {
+        scope: 'OUTLET', outletId: 1, outletCode: 'TEST_A',
+    });
+    const incompleteArchive = await fs.readFile(incompleteBackup.filePath);
+    const recovery = response();
+    await BackupManagementController.restoreFambakBackup({
+        ...request, body: { base64: incompleteArchive.toString('base64'), scope: 'OUTLET', overwriteExisting: true },
+    }, recovery);
+    assert.equal(recovery.code, 200, recovery.data.message);
+    assert.match(recovery.data.message, /Restored 2 expense record/);
+    const [recoveredExpense] = await db.query('SELECT outlet_id, amount, category_id FROM expenses WHERE id = 1',
+        { type: QueryTypes.SELECT });
+    assert.deepEqual(recoveredExpense, { outlet_id: 1, amount: 200, category_id: null });
+    const [recoveredRecurring] = await db.query('SELECT outlet_id, expense_category_id FROM recurring_expenses WHERE id = 1',
+        { type: QueryTypes.SELECT });
+    assert.deepEqual(recoveredRecurring, { outlet_id: 1, expense_category_id: null });
+    const [unchangedCategory] = await db.query('SELECT category_name FROM expense_categories WHERE outlet_id = 2',
+        { type: QueryTypes.SELECT });
+    assert.deepEqual(unchangedCategory, otherCategory);
 });

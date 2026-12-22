@@ -91,7 +91,7 @@ class RecoveryController {
   // ==========================================
   // 4. EXECUTE FULL RECOVERY
   // ==========================================
-  Future<void> executeRecovery(
+  Future<List<String>> executeRecovery(
       String recoveryToken, {bool skipRestore = false}) async {
     try {
       final res = await ApiClient.post(
@@ -106,6 +106,7 @@ class RecoveryController {
       if (res['success'] != true) {
         throw Exception(res['message'] ?? 'Failed to execute recovery.');
       }
+      return (res['warnings'] as List? ?? const []).whereType<String>().toList();
     } catch (e) {
       throw Exception(e.toString().replaceAll("Exception: ", ""));
     }
