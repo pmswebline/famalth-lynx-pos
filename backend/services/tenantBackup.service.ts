@@ -55,6 +55,21 @@ function restoreRowValues(
 const saleRevisionColumns = ['original_sale_id', 'previous_sale_id', 'replaced_by_sale_id'] as const;
 type SaleRevisionLinks = Partial<Record<typeof saleRevisionColumns[number], number>>;
 
+const expenseCategoryColumns: Record<string, string> = {
+  expenses: 'category_id',
+  recurring_expenses: 'expense_category_id',
+};
+
+function remapExpenseCategory(row: any, table: string, categoryIds: Map<string, string>, columns?: Map<string, string>) {
+  const column = expenseCategoryColumns[table];
+  if (!column || row[column] == null || (columns && !columns.has(column))) return;
+  const categoryId = categoryIds.get(`${row.outlet_id}:${row[column]}`);
+  if (!categoryId) {
+    throw new Error(`Restore stopped in ${table}: the referenced expense category is missing from the backup for this outlet.`);
+  }
+  row[column] = categoryId;
+}
+
 function deferSaleRevisionLinks(row: any, columns?: Map<string, string>): SaleRevisionLinks {
   const links: SaleRevisionLinks = {};
   for (const column of saleRevisionColumns) {
@@ -1111,7 +1126,7 @@ export class TenantBackupService {
       'hr_attendance_punches', 'hr_leave_applications', 'hr_leave_balances', 'hr_salary_revisions',
       'hr_arrears', 'hr_loans', 'hr_loan_transactions', 'hr_sales_commissions', 'hr_cashier_handovers',
       'hr_payroll_runs', 'hr_payroll_details',
-      'expenses', 'accounting_vouchers', 'voucher_lines', 'bank_accounts', 'cash_ledger',
+      'expense_categories', 'expenses', 'recurring_expenses', 'accounting_vouchers', 'voucher_lines', 'bank_accounts', 'cash_ledger',
       'milk_subscriptions', 'milk_subscription_consumptions', 'milk_subscription_items', 'user_notes',
       'numbering_settings', 'paymentMethod', 'saleSource'
     ];
@@ -1243,7 +1258,7 @@ export class TenantBackupService {
           'hr_pay_structures', 'hr_employees', 'hr_biometric_devices', 'hr_attendance_punches',
           'hr_leave_applications', 'hr_leave_balances', 'hr_salary_revisions', 'hr_arrears',
           'hr_loans', 'hr_sales_commissions', 'hr_cashier_handovers', 'hr_payroll_runs',
-          'expenses', 'accounting_vouchers', 'bank_accounts', 'cash_ledger',
+          'expense_categories', 'expenses', 'recurring_expenses', 'accounting_vouchers', 'bank_accounts', 'cash_ledger',
           'milk_subscriptions', 'milk_subscription_consumptions', 'user_notes', 'numbering_settings'
         ];
       }
@@ -1661,7 +1676,7 @@ export class TenantBackupService {
       'tax_profiles', 'tax_groups', 'tax_group_components', 'item_groups', 'subcategories', 'brands',
       'system_settings', 'app_branding', 'payment_methods', 'sale_sources', 'numbering_settings',
       'stock_locations', 'item_master', 'item_modifiers', 'item_boms',
-      'customers', 'supplier_master', 'bank_accounts',
+      'customers', 'supplier_master', 'bank_accounts', 'expense_categories',
       'hr_offices', 'hr_designations', 'hr_shifts', 'hr_holidays', 'hr_leave_types', 'hr_salary_components',
       'hr_pay_structures', 'hr_pay_structure_components', 'hr_employees', 'hr_biometric_devices',
       'floors', 'dining_areas', 'table_types', 'kitchen_stations', 'restaurant_tables', 'table_reservations',
@@ -1686,11 +1701,39 @@ export class TenantBackupService {
       'hr_sales_commissions', 'hr_cashier_handovers', 'hr_payroll_runs', 'hr_payroll_details',
 
       // 6. Financial & Stock Ledgers
-      'expenses', 'accounting_vouchers', 'voucher_lines', 'cash_ledger', 'stock_ledger',
+      'expenses', 'recurring_expenses', 'accounting_vouchers', 'voucher_lines', 'cash_ledger', 'stock_ledger',
       'user_notes'
     ];
 
     const isSelectiveOutlet = Boolean(options.selectedOutletCode) || options.scope === 'OUTLET' || manifest.scope === 'OUTLET';
+    const expenseCategoryIds = new Map<string, string>();
+
+    // Destination outlets can already have the same seeded category under a different UUID.
+    const restoreExpenseCategory = async (row: any, columns: Map<string, string> | undefined, transaction: any) => {
+      const sourceId = row.id;
+      const cols = Object.keys(row).filter(column => !columns || columns.has(column));
+      const [existing] = await activeDb.query(
+        `SELECT id, outlet_id FROM expense_categories
+         WHERE id = $1 OR (outlet_id = $2 AND lower(category_name) = lower($3))
+         ORDER BY (outlet_id = $2 AND lower(category_name) = lower($3)) DESC LIMIT 1`,
+        { bind: [sourceId, row.outlet_id, row.category_name], type: QueryTypes.SELECT, transaction },
+      );
+      if (existing) {
+        row.id = Number(existing.outlet_id) === Number(row.outlet_id) ? existing.id : crypto.randomUUID();
+      }
+      const { valPlaceholders, values } = restoreRowValues(row, cols, columns, requiredDefaults.get('expense_categories'));
+      const update = cols.filter(column => column !== 'id' && column !== 'outlet_id')
+        .map(column => `"${column}" = EXCLUDED."${column}"`).join(', ');
+      const [restored] = await activeDb.query(
+        `INSERT INTO expense_categories (${cols.map(column => `"${column}"`).join(', ')}) VALUES (${valPlaceholders})
+         ON CONFLICT (id) DO UPDATE SET ${update}
+         WHERE expense_categories.outlet_id = EXCLUDED.outlet_id RETURNING id`,
+        { bind: values, type: QueryTypes.SELECT, transaction },
+      );
+      if (!restored) throw new Error('Restore stopped because an expense category ID is already used by another outlet.');
+      expenseCategoryIds.set(`${row.outlet_id}:${sourceId}`, restored.id);
+      totalRecordsRestored++;
+    };
 
     if (isSelectiveOutlet) {
       const selectedCode = (options.selectedOutletCode || manifest.sourceOutletCode || (manifest.outlets[0]?.code) || '').trim();
@@ -1895,6 +1938,11 @@ export class TenantBackupService {
               rowCopy.outlet_id = destOutletId;
             }
             if ('outlet_code' in rowCopy) rowCopy.outlet_code = destOutletCode;
+            if (tbl === 'expense_categories') {
+              await restoreExpenseCategory(rowCopy, validColMap, t);
+              continue;
+            }
+            remapExpenseCategory(rowCopy, tbl, expenseCategoryIds, validColMap);
             if (tbl === 'restaurant_tables') {
               for (const [column, ids] of Object.entries(restaurantMasters)) {
                 if (rowCopy[column] != null) rowCopy[column] = ids.get(Number(rowCopy[column])) ?? null;
@@ -2060,6 +2108,11 @@ export class TenantBackupService {
           const pendingSaleLinks: { id: number; outletId: number; links: SaleRevisionLinks }[] = [];
           for (const row of rows as any[]) {
             const rowCopy = { ...row };
+            if (tbl === 'expense_categories') {
+              await restoreExpenseCategory(rowCopy, validColMap, t);
+              continue;
+            }
+            remapExpenseCategory(rowCopy, tbl, expenseCategoryIds, validColMap);
             const shouldUpsert = options.overwriteExisting === true || masterEntityTables.has(tbl);
             if (MASTER_NATURAL_KEYS[tbl]) {
               const existingMasterId = await findExistingMasterByNaturalKey(activeDb, tbl, rowCopy, validColMap, t);
@@ -2108,7 +2161,10 @@ export class TenantBackupService {
                 pendingSaleLinks.push({ id: Number(qRes[0].id), outletId: Number(rowCopy.outlet_id), links: saleLinks });
               }
               totalRecordsRestored += (affected > 0 ? affected : 0);
-            } catch (_) {
+            } catch (error: any) {
+              if (expenseCategoryColumns[tbl]) {
+                throw new Error(`Restore stopped in ${tbl}: ${error.message}`, { cause: error });
+              }
               await activeDb.query('ROLLBACK TO SAVEPOINT sp_row', { transaction: t }).catch(() => {});
             }
           }

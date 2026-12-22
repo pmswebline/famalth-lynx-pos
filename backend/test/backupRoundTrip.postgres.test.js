@@ -286,4 +286,64 @@ test('outlet archives round-trip through storage, verified Drive bytes and signe
         'SELECT replaced_by_sale_id FROM sales_headers WHERE id = 1', { type: QueryTypes.SELECT }
     );
     assert.equal(originalSale.replaced_by_sale_id, 2);
+
+    await pg.exec(`
+        CREATE TABLE expense_categories (
+          id UUID PRIMARY KEY, outlet_id INT NOT NULL REFERENCES outlets, category_name TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX uq_expense_categories_name ON expense_categories(outlet_id, lower(category_name));
+        CREATE TABLE expenses (
+          id INT PRIMARY KEY, outlet_id INT NOT NULL REFERENCES outlets,
+          category_id UUID REFERENCES expense_categories, amount INT NOT NULL
+        );
+        CREATE TABLE recurring_expenses (
+          id INT PRIMARY KEY, outlet_id INT NOT NULL REFERENCES outlets,
+          expense_category_id UUID REFERENCES expense_categories
+        );
+        INSERT INTO expense_categories VALUES
+          ('00000000-0000-4000-8000-000000000001', 1, 'Rent'),
+          ('00000000-0000-4000-8000-000000000002', 1, 'Utilities');
+        INSERT INTO expenses VALUES
+          (1, 1, '00000000-0000-4000-8000-000000000001', 200),
+          (2, 1, '00000000-0000-4000-8000-000000000002', 70),
+          (3, 1, NULL, 5);
+        INSERT INTO recurring_expenses VALUES (1, 1, '00000000-0000-4000-8000-000000000002');
+    `);
+    const expenseBackup = await TenantBackup.default.createFambakBackup(db, {
+        scope: 'OUTLET', outletId: 1, outletCode: 'TEST_A',
+    });
+    const expenseArchive = await fs.readFile(expenseBackup.filePath);
+    await pg.exec(`
+        DELETE FROM recurring_expenses;
+        DELETE FROM expenses;
+        DELETE FROM expense_categories;
+        INSERT INTO expense_categories VALUES
+          ('00000000-0000-4000-8000-000000000003', 1, 'RENT'),
+          ('00000000-0000-4000-8000-000000000002', 2, 'Outlet B supplies');
+    `);
+    const restoreExpenses = () => TenantBackup.default.restoreFambakBackup(db, expenseArchive, {
+        scope: 'OUTLET', targetOutletId: 1, overwriteExisting: true,
+    });
+    await restoreExpenses();
+    await restoreExpenses();
+    const [expenseRows] = await db.query(`
+        SELECT e.amount, c.category_name, c.outlet_id, c.id AS category_id
+        FROM expenses e LEFT JOIN expense_categories c ON c.id = e.category_id ORDER BY e.id
+    `);
+    assert.deepEqual(expenseRows.map(({ amount, category_name, outlet_id }) => [amount, category_name, outlet_id]),
+        [[200, 'Rent', 1], [70, 'Utilities', 1], [5, null, null]]);
+    assert.equal(expenseRows[0].category_id, '00000000-0000-4000-8000-000000000003');
+    assert.notEqual(expenseRows[1].category_id, '00000000-0000-4000-8000-000000000002');
+    const [recurring] = await db.query('SELECT expense_category_id FROM recurring_expenses', { type: QueryTypes.SELECT });
+    assert.equal(recurring.expense_category_id, expenseRows[1].category_id);
+    const [otherCategory] = await db.query('SELECT category_name FROM expense_categories WHERE outlet_id = 2',
+        { type: QueryTypes.SELECT });
+    assert.equal(otherCategory.category_name, 'Outlet B supplies');
+
+    const enterpriseExpenseBackup = await TenantBackup.default.createFambakBackup(db, { scope: 'ALL' });
+    await pg.exec('DELETE FROM recurring_expenses; DELETE FROM expenses; DELETE FROM expense_categories WHERE outlet_id = 1');
+    await TenantBackup.default.restoreFambakBackup(db, await fs.readFile(enterpriseExpenseBackup.filePath), { scope: 'ALL' });
+    const [enterpriseRows] = await db.query('SELECT id, category_id, amount FROM expenses ORDER BY id');
+    assert.deepEqual(enterpriseRows.map(row => [row.category_id, row.amount]),
+        expenseRows.map(row => [row.category_id, row.amount]));
 });
