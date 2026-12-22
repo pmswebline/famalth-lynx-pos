@@ -24,6 +24,7 @@ class SaleItem {
   final bool isAdvanceFree;
   final int? appliedSchemeId;
   final int? appliedHappyHourId;
+  final double happyHourDiscountAmount;
   final double lineDiscount;
   final double taxableAmount;
   final double taxAmount;
@@ -62,6 +63,7 @@ class SaleItem {
     this.isAdvanceFree = false,
     this.appliedSchemeId,
     this.appliedHappyHourId,
+    this.happyHourDiscountAmount = 0,
     this.lineDiscount = 0,
     double? taxableAmount,
     this.taxAmount = 0,
@@ -114,6 +116,7 @@ class SaleItem {
     bool? isAdvanceFree,
     int? appliedSchemeId,
     int? appliedHappyHourId,
+    double? happyHourDiscountAmount,
     double? lineDiscount,
     double? taxableAmount,
     double? taxAmount,
@@ -156,6 +159,7 @@ class SaleItem {
       isAdvanceFree: isAdvanceFree ?? this.isAdvanceFree,
       appliedSchemeId: appliedSchemeId ?? this.appliedSchemeId,
       appliedHappyHourId: appliedHappyHourId ?? this.appliedHappyHourId,
+      happyHourDiscountAmount: happyHourDiscountAmount ?? this.happyHourDiscountAmount,
       lineDiscount: lineDiscount ?? this.lineDiscount,
       taxableAmount: taxableAmount ?? (rateOrQtyChanged ? null : this.taxableAmount),
       taxAmount: taxAmount ?? (rateOrQtyChanged ? 0 : this.taxAmount),
@@ -197,6 +201,7 @@ class SaleItem {
       'is_advance_free': isAdvanceFree,
       'applied_scheme_id': appliedSchemeId,
       'applied_happy_hour_id': appliedHappyHourId,
+      'happy_hour_discount_amount': happyHourDiscountAmount,
       'line_discount': lineDiscount,
       'taxable_amount': taxableAmount,
       'tax_amount': taxAmount,
@@ -266,6 +271,7 @@ class SaleItem {
       isAdvanceFree: json['is_advance_free'] ?? false,
       appliedSchemeId: json['applied_scheme_id'],
       appliedHappyHourId: json['applied_happy_hour_id'],
+      happyHourDiscountAmount: parseNum(json['happy_hour_discount_amount']),
       lineDiscount: parseNum(json['line_discount']),
       taxableAmount: json['taxable_amount'] != null ? parseNum(json['taxable_amount']) : null,
       taxAmount: parseNum(json['tax_amount']),

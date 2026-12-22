@@ -3036,6 +3036,7 @@ async function createSaleVersion({
             is_scheme_free: row.is_scheme_free === true,
             applied_scheme_id: row.applied_scheme_id || null,
             applied_happy_hour_id: row.applied_happy_hour_id || null,
+            happy_hour_discount_amount: Math.min(Math.max(0, Number(row.happy_hour_discount_amount) || 0), Math.max(0, lineDiscount)),
             is_advance_free: row.is_advance_free === true,
             original_rate: originalRate,
             scheme_discount_per_unit: schemeDiscountPerUnit,

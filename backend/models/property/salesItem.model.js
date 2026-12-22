@@ -26,6 +26,7 @@ module.exports = (sequelize, DataTypes) => {
         is_scheme_free: DataTypes.BOOLEAN,
         applied_scheme_id: DataTypes.INTEGER,
         applied_happy_hour_id: DataTypes.INTEGER,
+        happy_hour_discount_amount: { type: DataTypes.DECIMAL(18, 6), allowNull: false, defaultValue: 0 },
         is_advance_free: DataTypes.BOOLEAN,
         original_qty: DataTypes.DECIMAL(12, 4),
         original_rate: DataTypes.DECIMAL(12, 2),

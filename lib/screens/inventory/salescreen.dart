@@ -32,6 +32,7 @@ import '../../controllers/settings/ui_preferences_controller.dart';
 import '../../core/config/app_constants.dart';
 import '../../core/settings/local_preferences.dart';
 import '../../core/billing/pos_billing_engine.dart';
+import '../../core/billing/happy_hour_quantity_discount.dart';
 import '../../core/auth/token_storage.dart';
 import '../../core/config/app_config.dart';
 import '../../core/config/date_time_service.dart';
@@ -1384,6 +1385,12 @@ class _SaleScreenState extends State<SaleScreen> {
             taxGroup: tax, taxType: 'LOCAL');
         }).toList(),
         schemeItemId: _selectedScheme?.itemId,
+        happyHourDiscounts: happyHourQuantityDiscounts(
+          items: _items,
+          rules: _happyHours,
+          now: DateTimeService.instance.nowInTimeZone,
+          decimals: CurrencyService.decimals,
+        ),
         taxGroups: _loadedTaxGroups,
         taxPrecision: _checkoutTaxRules == null ? null : CurrencyService.decimals,
       );
@@ -4325,6 +4332,7 @@ class _SaleScreenState extends State<SaleScreen> {
 
     for (final hh in _happyHours) {
       if (hh['is_active'] != true) continue;
+      if (hh['discount_tiers'] is List && (hh['discount_tiers'] as List).isNotEmpty) continue;
 
       // Weekday check
       if (hh['days_of_week'] != null && hh['days_of_week'].toString().isNotEmpty) {
@@ -13062,6 +13070,14 @@ class _SaleScreenState extends State<SaleScreen> {
                                     Text(
                                       '${CurrencyService.format(line.rate)} / ${line.unit}',
                                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                                    ),
+                                  if (line.happyHourDiscountAmount > 0)
+                                    Text(
+                                      'Happy Hour · ${CurrencyService.format(line.happyHourDiscountAmount)} off',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Theme.of(context).colorScheme.primary,
+                                      ),
                                     ),
                                   if (_isRestaurantActive ||
                                       (line.modifierDetails != null &&

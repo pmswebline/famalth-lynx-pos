@@ -31,6 +31,11 @@ module.exports = (sequelize, DataTypes) => {
             type: DataTypes.DECIMAL(12, 4),
             defaultValue: 1
         },
+        discount_tiers: {
+            type: DataTypes.JSONB,
+            allowNull: false,
+            defaultValue: []
+        },
         apply_to_all_happy_hour_items: {
             type: DataTypes.BOOLEAN,
             defaultValue: true

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
+import '../../core/currency/currency_service.dart';
 import '../../core/theme/app_theme.dart';
 
 class HappyHourConfigScreen extends StatefulWidget {
@@ -131,6 +132,7 @@ class _HappyHourConfigScreenState extends State<HappyHourConfigScreen> {
                   itemCount: _rules.length,
                   itemBuilder: (context, index) {
                     final r = _rules[index];
+                    final tiers = (r['discount_tiers'] as List?) ?? const [];
                     final applyAll = r['apply_to_all_happy_hour_items'] == true;
                     final parentName = r['parent_item'] != null
                         ? '${r['parent_item']['item_name']} (${r['parent_item']['item_code']})'
@@ -186,7 +188,13 @@ class _HappyHourConfigScreenState extends State<HappyHourConfigScreen> {
                             ),
                             const Divider(height: 24),
                             _infoRow('Weekdays', r['days_of_week'] ?? 'All days'),
-                            _infoRow('Scheme Style', '${r['buy_qty']} + ${r['free_qty']} Free'),
+                            _infoRow('Scheme Style', tiers.isEmpty
+                                ? '${r['buy_qty']} + ${r['free_qty']} Free'
+                                : 'Quantity discount'),
+                            if (tiers.isNotEmpty)
+                              _infoRow('Quantity Tiers', tiers.map((tier) =>
+                                '${tier['min_qty']}+ · ${CurrencyService.format(double.parse('${tier['discount_amount']}'))} off',
+                              ).join('  /  ')),
                             Builder(
                               builder: (context) {
                                 final happyHourProducts = _products.where((p) => p['is_happy_hour'] == true || p['is_happy_hour'] == 1).toList();
@@ -197,7 +205,7 @@ class _HappyHourConfigScreenState extends State<HappyHourConfigScreen> {
                                 return _infoRow('Target Items', targetItemsStr);
                               }
                             ),
-                            _infoRow('Gifted Item', freeItemName),
+                            if (tiers.isEmpty) _infoRow('Gifted Item', freeItemName),
                             const SizedBox(height: 12),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -269,6 +277,13 @@ class _AddEditHappyHourDialog extends StatefulWidget {
   State<_AddEditHappyHourDialog> createState() => _AddEditHappyHourDialogState();
 }
 
+class _DiscountTierInput {
+  _DiscountTierInput([this.quantity = '', this.discount = '']);
+
+  String quantity;
+  String discount;
+}
+
 class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
   final _formKey = GlobalKey<FormState>();
   TimeOfDay? _startTime;
@@ -276,6 +291,8 @@ class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
   final TextEditingController _buyQtyCtrl = TextEditingController(text: '2');
   final TextEditingController _freeQtyCtrl = TextEditingController(text: '1');
   bool _applyAll = true;
+  bool _quantityDiscount = false;
+  final _discountTiers = <_DiscountTierInput>[];
   int? _parentItemId;
   int? _freeItemId;
   bool _isActive = true;
@@ -296,6 +313,14 @@ class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
       _parentItemId = r['parent_item_id'];
       _freeItemId = r['free_item_id'];
       _isActive = r['is_active'] == true;
+      final tiers = r['discount_tiers'];
+      if (tiers is List && tiers.isNotEmpty) {
+        _quantityDiscount = true;
+        _freeQtyCtrl.text = '1';
+        _discountTiers.addAll(tiers.map((tier) => _DiscountTierInput(
+          '${tier['min_qty']}', '${tier['discount_amount']}',
+        )));
+      }
 
       if (r['days_of_week'] != null && r['days_of_week'].toString().isNotEmpty) {
         _selectedDays.addAll(r['days_of_week'].toString().split(',').map((s) => s.trim()));
@@ -303,6 +328,18 @@ class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
     } else {
       _selectedDays.addAll(_weekdays);
     }
+  }
+
+  @override
+  void dispose() {
+    _buyQtyCtrl.dispose();
+    _freeQtyCtrl.dispose();
+    super.dispose();
+  }
+
+  String? _positiveNumber(String? text) {
+    final value = double.tryParse(text ?? '');
+    return value == null || !value.isFinite || value <= 0 ? 'Enter a positive number' : null;
   }
 
   TimeOfDay? _parseTime(String? timeStr) {
@@ -349,11 +386,16 @@ class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
       'start_time': _formatTime(_startTime),
       'end_time': _formatTime(_endTime),
       'days_of_week': _selectedDays.join(','),
-      'buy_qty': double.parse(_buyQtyCtrl.text),
-      'free_qty': double.parse(_freeQtyCtrl.text),
-      'apply_to_all_happy_hour_items': _applyAll,
-      'parent_item_id': _applyAll ? null : _parentItemId,
-      'free_item_id': _freeItemId,
+      if (!_quantityDiscount) 'buy_qty': double.parse(_buyQtyCtrl.text),
+      if (!_quantityDiscount) 'free_qty': double.parse(_freeQtyCtrl.text),
+      'apply_to_all_happy_hour_items': !_quantityDiscount && _applyAll,
+      'parent_item_id': !_quantityDiscount && _applyAll ? null : _parentItemId,
+      'free_item_id': _quantityDiscount ? null : _freeItemId,
+      'discount_tiers': [
+        if (_quantityDiscount)
+          for (final tier in _discountTiers)
+            {'min_qty': double.parse(tier.quantity), 'discount_amount': double.parse(tier.discount)},
+      ],
       'is_active': _isActive,
     };
 
@@ -408,15 +450,29 @@ class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
                 ),
                 const SizedBox(height: 16),
 
-                // Buy & Free Qty
-                Row(
+                DropdownButtonFormField<bool>(
+                  initialValue: _quantityDiscount,
+                  decoration: const InputDecoration(labelText: 'Offer Type'),
+                  items: const [
+                    DropdownMenuItem(value: false, child: Text('Buy and Get Free')),
+                    DropdownMenuItem(value: true, child: Text('Quantity Discount')),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _quantityDiscount = value == true;
+                    if (_quantityDiscount && _discountTiers.isEmpty) {
+                      _discountTiers.add(_DiscountTierInput());
+                    }
+                  }),
+                ),
+                const SizedBox(height: 16),
+                if (!_quantityDiscount) Row(
                   children: [
                     Expanded(
                       child: TextFormField(
                         controller: _buyQtyCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         decoration: const InputDecoration(labelText: 'Buy Quantity'),
-                        validator: (val) => val == null || double.tryParse(val) == null ? 'Invalid' : null,
+                        validator: _positiveNumber,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -425,7 +481,7 @@ class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
                         controller: _freeQtyCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         decoration: const InputDecoration(labelText: 'Free Quantity'),
-                        validator: (val) => val == null || double.tryParse(val) == null ? 'Invalid' : null,
+                        validator: _positiveNumber,
                       ),
                     ),
                   ],
@@ -458,13 +514,13 @@ class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
                 const SizedBox(height: 16),
 
                 // Toggle Apply to all
-                SwitchListTile(
+                if (!_quantityDiscount) SwitchListTile(
                   title: const Text('Apply to all marked Happy Hour items'),
                   value: _applyAll,
                   onChanged: (val) => setState(() => _applyAll = val),
                 ),
 
-                if (_applyAll) ...[
+                if (!_quantityDiscount && _applyAll) ...[
                   const SizedBox(height: 8),
                   Builder(
                     builder: (context) {
@@ -487,11 +543,12 @@ class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
                   ),
                 ],
 
-                if (!_applyAll) ...[
+                if (_quantityDiscount || !_applyAll) ...[
                   const SizedBox(height: 8),
                   DropdownButtonFormField<int>(
                     value: _parentItemId,
-                    decoration: const InputDecoration(labelText: 'Trigger Item'),
+                    decoration: InputDecoration(labelText: _quantityDiscount ? 'Discounted Item' : 'Trigger Item'),
+                    isExpanded: true,
                     items: widget.products.map<DropdownMenuItem<int>>((item) {
                       return DropdownMenuItem<int>(
                         value: item['id'],
@@ -499,12 +556,12 @@ class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
                       );
                     }).toList(),
                     onChanged: (val) => setState(() => _parentItemId = val),
-                    validator: (val) => val == null && !_applyAll ? 'Item is required' : null,
+                    validator: (val) => val == null ? 'Item is required' : null,
                   ),
                 ],
 
                 const SizedBox(height: 8),
-                DropdownButtonFormField<int?>(
+                if (!_quantityDiscount) DropdownButtonFormField<int?>(
                   value: _freeItemId,
                   decoration: const InputDecoration(labelText: 'Gifted Free Item (Optional)'),
                   items: [
@@ -521,6 +578,49 @@ class _AddEditHappyHourDialogState extends State<_AddEditHappyHourDialog> {
                   ],
                   onChanged: (val) => setState(() => _freeItemId = val),
                 ),
+                if (_quantityDiscount) ...[
+                  for (final tier in _discountTiers)
+                    Padding(
+                      key: ObjectKey(tier),
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: TextFormField(
+                            initialValue: tier.quantity,
+                            decoration: const InputDecoration(labelText: 'Minimum Quantity'),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            onChanged: (value) => tier.quantity = value,
+                            validator: (value) {
+                              final error = _positiveNumber(value);
+                              if (error != null) return error;
+                              final quantity = double.parse(value!);
+                              return _discountTiers.any((other) => other != tier && double.tryParse(other.quantity) == quantity)
+                                  ? 'Quantity already used' : null;
+                            },
+                          )),
+                          const SizedBox(width: 12),
+                          Expanded(child: TextFormField(
+                            initialValue: tier.discount,
+                            decoration: const InputDecoration(labelText: 'Total Discount'),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            onChanged: (value) => tier.discount = value,
+                            validator: _positiveNumber,
+                          )),
+                          IconButton(
+                            tooltip: 'Remove tier',
+                            onPressed: _discountTiers.length == 1 ? null : () => setState(() => _discountTiers.remove(tier)),
+                            icon: const Icon(Icons.remove_circle_outline),
+                          ),
+                        ],
+                      ),
+                    ),
+                  TextButton.icon(
+                    onPressed: () => setState(() => _discountTiers.add(_DiscountTierInput())),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Quantity Tier'),
+                  ),
+                ],
 
                 const SizedBox(height: 8),
                 SwitchListTile(

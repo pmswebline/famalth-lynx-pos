@@ -6647,6 +6647,16 @@ COMMIT;
         );
       `);
     }
+  },
+  {
+    version: 176,
+    description: 'Add fixed quantity discount tiers for Happy Hour',
+    up: async (db: any) => {
+      await db.query(`
+        ALTER TABLE happy_hours ADD COLUMN IF NOT EXISTS discount_tiers JSONB NOT NULL DEFAULT '[]'::jsonb;
+        ALTER TABLE sales_items ADD COLUMN IF NOT EXISTS happy_hour_discount_amount NUMERIC(18, 6) NOT NULL DEFAULT 0;
+      `);
+    }
   }
 ];
 

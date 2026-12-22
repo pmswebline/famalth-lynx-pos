@@ -16,6 +16,7 @@ class PosBillingEngine {
     int? schemeItemId,
     List<TaxGroup>? taxGroups,
     int? taxPrecision,
+    Map<int, double>? happyHourDiscounts,
   }) {
     final totalQty = items.fold<double>(0, (sum, item) => sum + item.qty);
 
@@ -57,7 +58,7 @@ class PosBillingEngine {
     double calculatedSubTotal = 0.0;
     double calculatedDiscount = 0.0;
 
-    for (final item in items) {
+    for (final (index, item) in items.indexed) {
       final double itemAmount = item.amount;
       final double schemeShare = schemeEligibleTotal > 0 &&
               item.schemeApplicable &&
@@ -68,6 +69,14 @@ class PosBillingEngine {
           discountEligibleTotal > 0 && item.discountApplicable
               ? (itemAmount / discountEligibleTotal) * manualDiscountAmount
               : 0.0;
+      final storedDiscount = happyHourDiscounts == null ? 0.0 : item.happyHourDiscountAmount;
+      final baseDiscount = math.max(item.lineDiscount - storedDiscount, schemeShare);
+      final happyHourDiscount = happyHourDiscounts == null
+          ? item.happyHourDiscountAmount
+          : (happyHourDiscounts[index] ?? 0.0)
+              .clamp(0.0, math.max(0.0, itemAmount - baseDiscount))
+              .toDouble();
+      final additionalDiscount = happyHourDiscounts == null ? 0.0 : happyHourDiscount;
 
       if (item.isTaxInclusive) {
         final double grossInclusive = itemAmount;
@@ -75,8 +84,7 @@ class PosBillingEngine {
         if (item.isSchemeFree) {
           lineDiscount = grossInclusive;
         } else {
-          final double baseDiscount = math.max(item.lineDiscount, schemeShare);
-          lineDiscount = (baseDiscount + manualShare).clamp(0.0, grossInclusive);
+          lineDiscount = (baseDiscount + additionalDiscount + manualShare).clamp(0.0, grossInclusive);
         }
 
         final netInclusive = (grossInclusive - lineDiscount).clamp(0.0, double.infinity);
@@ -99,6 +107,7 @@ class PosBillingEngine {
 
         final enriched = item.copyWith(
           lineDiscount: lineDiscount,
+          happyHourDiscountAmount: happyHourDiscount,
           taxableAmount: taxableAmount,
           taxAmount: taxAmount,
           lineTotal: lineTotal,
@@ -115,8 +124,7 @@ class PosBillingEngine {
         if (item.isSchemeFree) {
           lineDiscount = grossExclusive;
         } else {
-          final double baseDiscount = math.max(item.lineDiscount, schemeShare);
-          lineDiscount = (baseDiscount + manualShare).clamp(0.0, grossExclusive);
+          lineDiscount = (baseDiscount + additionalDiscount + manualShare).clamp(0.0, grossExclusive);
         }
 
         final double netExclusive = (grossExclusive - lineDiscount).clamp(0.0, double.infinity);
@@ -139,6 +147,7 @@ class PosBillingEngine {
 
         final enriched = item.copyWith(
           lineDiscount: lineDiscount,
+          happyHourDiscountAmount: happyHourDiscount,
           taxableAmount: taxableAmount,
           taxAmount: taxAmount,
           lineTotal: lineTotal,
